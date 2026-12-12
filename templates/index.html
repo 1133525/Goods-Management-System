@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Product Management System</title>
+</head>
+<body>
+<div class="user-bar">
+    <span>
+        Logged in as: {{ current_username }}
+    </span>
+
+    <a href="{{ url_for('logout') }}" class="logout-btn">
+        Logout
+    </a>
+</div>
+    <h1>Product Management System</h1>
+
+    <h2>System Overview</h2>
+
+    <table border="1" cellpadding="12" cellspacing="0">
+        <tr>
+            <th>Total Products</th>
+            <th>Total Stock</th>
+            <th>Total Categories</th>
+            <th>Low Stock Products</th>
+        </tr>
+
+        <tr>
+            <td>{{ total_products }}</td>
+            <td>{{ total_stock }}</td>
+            <td>{{ total_categories }}</td>
+            <td>{{ low_stock_count }}</td>
+        </tr>
+    </table>
+
+    <h2>Low Stock Products</h2>
+
+    <table border="1" cellpadding="8" cellspacing="0">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Product Name</th>
+                <th>Category</th>
+                <th>Current Stock</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for product in low_stock_products %}
+            <tr>
+                <td>{{ product.id }}</td>
+                <td>{{ product.product_name }}</td>
+                <td>{{ product.category }}</td>
+                <td>{{ product.stock_quantity }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4">No low stock products.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2>System Functions</h2>
+
+    <ul>
+        <li><a href="/products">Product Management</a></li>
+        <li><a href="/sales">Sales Records</a></li>
+        <li><a href="/stock">Stock Management</a></li>
+        <li><a href="/forecast">Demand Forecasting</a></li>
+        <li><a href="/recommendation">AI Recommendation</a></li>
+    </ul>
+
+</body>
+</html>

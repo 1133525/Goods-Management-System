@@ -1,0 +1,51 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Product</title>
+</head>
+<body>
+
+    <h1>Edit Product</h1>
+
+    <form method="POST">
+
+        <label>Product Name:</label>
+        <input type="text" name="product_name"
+               value="{{ product.product_name }}" required>
+
+        <br><br>
+
+        <label>Category:</label>
+        <select name="category" required>
+            {% for category in categories %}
+            <option value="{{ category.category_name }}"
+                {% if product.category == category.category_name %}selected{% endif %}>
+                {{ category.category_name }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <br><br>
+
+        <label>Unit Price:</label>
+        <input type="number" name="unit_price"
+               value="{{ product.unit_price }}" required>
+
+        <br><br>
+
+        <label>Stock Quantity:</label>
+        <input type="number" name="stock_quantity"
+               value="{{ product.stock_quantity }}" required>
+
+        <br><br>
+
+        <button type="submit">Save Changes</button>
+
+    </form>
+
+    <p><a href="/products">Back to Product List</a></p>
+
+</body>
+</html>

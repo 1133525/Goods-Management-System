@@ -1,0 +1,250 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Sales Records</title>
+</head>
+<body>
+
+    <h1>Sales Records</h1>
+
+    <p>
+        <a href="/">Home</a> |
+        <a href="/products">Product Management</a> |
+        <a href="/stock">Stock Management</a>
+    </p>
+
+    <hr>
+
+    <h2>Add Sales Record</h2>
+
+    <form method="POST" action="/sales">
+
+        <input type="hidden" name="action" value="add_sale">
+
+        <p>
+            <label>Product:</label><br>
+            <select name="product_id" required>
+                <option value="">Select Product</option>
+
+                {% for product in products %}
+                <option value="{{ product.id }}">
+                    {{ product.id }} - {{ product.product_name }}
+                    (Stock: {{ product.stock_quantity }})
+                </option>
+                {% endfor %}
+
+            </select>
+        </p>
+
+        <p>
+            <label>Event:</label><br>
+            <select name="event_id" required>
+                <option value="">Select Event</option>
+
+                {% for event in events %}
+                <option value="{{ event.id }}">
+                    {{ event.event_name }} - {{ event.event_date }}
+                </option>
+                {% endfor %}
+
+            </select>
+        </p>
+
+        <p>
+            <label>Sale Date:</label><br>
+            <input type="date" name="sale_date" required>
+        </p>
+
+        <p>
+            <label>Quantity Sold:</label><br>
+            <input type="number" name="quantity_sold"
+                   min="1" required>
+        </p>
+
+        <button type="submit">Add Sales Record</button>
+
+    </form>
+
+    <hr>
+
+    <h2>Event Management</h2>
+
+    {% if edit_event %}
+
+    <h3>Edit Event</h3>
+
+    <form method="POST" action="/sales">
+
+        <input type="hidden" name="action" value="update_event">
+        <input type="hidden" name="event_id"
+               value="{{ edit_event.id }}">
+
+        <p>
+            <label>Event Name:</label><br>
+            <input type="text" name="event_name"
+                   value="{{ edit_event.event_name }}" required>
+        </p>
+
+        <p>
+            <label>Event Category:</label><br>
+            <input type="text" name="event_category"
+                   value="{{ edit_event.event_category }}" required>
+        </p>
+
+        <p>
+            <label>Expected Visitors:</label><br>
+            <input type="number" name="expected_visitors"
+                   min="1"
+                   value="{{ edit_event.expected_visitors }}"
+                   required>
+        </p>
+
+        <p>
+            <label>Event Date:</label><br>
+            <input type="date" name="event_date"
+                   value="{{ edit_event.event_date }}" required>
+        </p>
+
+        <button type="submit">Save Changes</button>
+        <a href="/sales">Cancel</a>
+
+    </form>
+
+    {% else %}
+
+    <h3>Add New Event</h3>
+
+    <form method="POST" action="/sales">
+
+        <input type="hidden" name="action" value="add_event">
+
+        <p>
+            <label>Event Name:</label><br>
+            <input type="text" name="event_name" required>
+        </p>
+
+        <p>
+            <label>Event Category:</label><br>
+            <input type="text" name="event_category"
+                   placeholder="e.g. Exhibition, Convention, Market"
+                   required>
+        </p>
+
+        <p>
+            <label>Expected Visitors:</label><br>
+            <input type="number" name="expected_visitors"
+                   min="1" required>
+        </p>
+
+        <p>
+            <label>Event Date:</label><br>
+            <input type="date" name="event_date" required>
+        </p>
+
+        <button type="submit">Add Event</button>
+
+    </form>
+
+    {% endif %}
+
+    <h3>Saved Events</h3>
+
+    <table border="1" cellpadding="8" cellspacing="0">
+
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Event Name</th>
+                <th>Event Category</th>
+                <th>Expected Visitors</th>
+                <th>Event Size</th>
+                <th>Event Date</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for event in events %}
+
+            <tr>
+                <td>{{ event.id }}</td>
+                <td>{{ event.event_name }}</td>
+                <td>{{ event.event_category }}</td>
+                <td>{{ "{:,}".format(event.expected_visitors) }}</td>
+
+                <td>
+                    {% if event.expected_visitors <= 500 %}
+                        Small
+                    {% elif event.expected_visitors <= 3000 %}
+                        Medium
+                    {% else %}
+                        Large
+                    {% endif %}
+                </td>
+
+                <td>{{ event.event_date }}</td>
+
+                <td>
+                    <a href="/sales?edit_event={{ event.id }}">
+                        Edit
+                    </a>
+                </td>
+            </tr>
+
+            {% else %}
+
+            <tr>
+                <td colspan="7">No events available.</td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+    <hr>
+
+    <h2>Sales History</h2>
+
+    <table border="1" cellpadding="8" cellspacing="0">
+
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Product Name</th>
+                <th>Event</th>
+                <th>Sale Date</th>
+                <th>Quantity Sold</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for record in sales_records %}
+
+            <tr>
+                <td>{{ record.id }}</td>
+                <td>{{ record.product_name }}</td>
+                <td>{{ record.event_name }}</td>
+                <td>{{ record.sale_date }}</td>
+                <td>{{ record.quantity_sold }}</td>
+            </tr>
+
+            {% else %}
+
+            <tr>
+                <td colspan="5">No sales records available.</td>
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+
+</body>
+</html>
