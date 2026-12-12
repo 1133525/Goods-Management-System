@@ -1,0 +1,565 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Recommendation</title>
+</head>
+
+<body>
+
+    <h1>AI Recommendation</h1>
+
+    <p>
+        <a href="/">Home</a> |
+        <a href="/products">Product Management</a> |
+        <a href="/sales">Sales Records</a> |
+        <a href="/stock">Stock Management</a> |
+        <a href="/forecast">Demand Forecasting</a>
+    </p>
+
+    <hr>
+
+    {% macro preserve(prefix) %}
+        {% for field in [
+            'submit',
+            'product_name',
+            'unit_price',
+            'category_choice',
+            'new_category',
+            'event_choice',
+            'new_event_name',
+            'new_event_category',
+            'new_expected_visitors',
+            'new_event_date'
+        ] %}
+            <input type="hidden"
+                   name="{{ prefix }}_{{ field }}"
+                   value="{{ values.get(prefix ~ '_' ~ field, '') }}">
+        {% endfor %}
+    {% endmacro %}
+
+
+    {% macro show_result(result) %}
+
+        {% if result %}
+
+            <hr>
+            <h3>Recommendation Result</h3>
+
+            {% if result.valid %}
+
+                <table border="1" cellpadding="8" cellspacing="0">
+
+                    <tr>
+                        <th>Product Name</th>
+                        <td>{{ result.product_name }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Unit Price</th>
+                        <td>{{ result.unit_price }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Category</th>
+                        <td>{{ result.category }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Event</th>
+                        <td>{{ result.event_name }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Event Category</th>
+                        <td>{{ result.event_category }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Expected Visitors</th>
+                        <td>{{ "{:,}".format(result.expected_visitors) }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Event Date</th>
+                        <td>{{ result.event_date }}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Historical Records Used</th>
+                        <td>{{ result.data_count }}</td>
+                    </tr>
+
+                </table>
+
+                <h4>Individual Model Predictions</h4>
+
+                <table border="1" cellpadding="8" cellspacing="0">
+
+                    <tr>
+                        <th>Model</th>
+                        <th>Predicted Demand</th>
+                        <th>Status</th>
+                    </tr>
+
+                    {% for model_name, item in result.models.items() %}
+
+                    <tr>
+                        <td>{{ model_name }}</td>
+
+                        <td>
+                            {% if item.prediction is not none %}
+                                {{ item.prediction }} units
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </td>
+
+                        <td>{{ item.status }}</td>
+                    </tr>
+
+                    {% endfor %}
+
+                </table>
+
+                <h4>AI Integrated Recommendation</h4>
+
+                <table border="1" cellpadding="12" cellspacing="0">
+
+                    <tr>
+                        <th>Recommended Initial Stock</th>
+                        <td>
+                            <strong>
+                                {{ result.recommendation }} units
+                            </strong>
+                        </td>
+                    </tr>
+
+                </table>
+
+                <p>
+                    The recommendation is calculated by averaging
+                    the available model predictions.
+                </p>
+
+            {% else %}
+
+                <p>{{ result.message }}</p>
+
+                <p>
+                    Historical Records Used: {{ result.data_count }}
+                </p>
+
+            {% endif %}
+
+        {% endif %}
+
+    {% endmacro %}
+
+
+    <!-- FIRST SECTION -->
+
+    <h2>1. Existing Category Recommendation</h2>
+
+    <p>
+        Recommend initial stock for a product
+        belonging to an existing category.
+    </p>
+
+    <form method="GET" action="/recommendation">
+
+        {{ preserve('new') }}
+
+        <input type="hidden" name="existing_submit" value="1">
+
+        <h3>Product Information</h3>
+
+<p>
+    <label>Select Product:</label><br>
+
+    <select name="existing_product_choice"
+            id="existing_product_choice"
+            required>
+
+        <option value="">Select Product</option>
+
+        {% for product in products %}
+        <option value="{{ product.id }}"
+            {% if values.get('existing_product_choice') == product.id|string %}
+                selected
+            {% endif %}>
+            {{ product.product_name }}
+        </option>
+        {% endfor %}
+
+        <option value="__new__"
+            {% if values.get('existing_product_choice') == '__new__' %}
+                selected
+            {% endif %}>
+            + New Product
+        </option>
+
+    </select>
+</p>
+
+<div id="existing_new_product_fields">
+
+    <p>
+        <label>New Product Name:</label><br>
+        <input type="text"
+               name="existing_new_product_name"
+               value="{{ values.get('existing_new_product_name', '') }}">
+    </p>
+
+    <p>
+        <label>Unit Price:</label><br>
+        <input type="number"
+               name="existing_new_unit_price"
+               min="0.01"
+               step="0.01"
+               value="{{ values.get('existing_new_unit_price', '') }}">
+    </p>
+
+</div>
+        <p>
+            <label>Category:</label><br>
+
+            <select name="existing_category_choice" required>
+
+                <option value="">Select Category</option>
+
+                {% for item in categories %}
+
+                <option value="{{ item.category_name }}"
+                    {% if values.get('existing_category_choice') == item.category_name %}
+                        selected
+                    {% endif %}>
+                    {{ item.category_name }}
+                </option>
+
+                {% endfor %}
+
+            </select>
+        </p>
+
+        <h3>Event Information</h3>
+
+        <p>
+            <label>Select Event:</label><br>
+
+            <select name="existing_event_choice"
+                    id="existing_event_choice"
+                    required>
+
+                <option value="">Select Event</option>
+
+                {% for event in events %}
+
+                <option value="{{ event.id }}"
+                    {% if values.get('existing_event_choice') == event.id|string %}
+                        selected
+                    {% endif %}>
+                    {{ event.event_name }} ({{ event.event_date }})
+                </option>
+
+                {% endfor %}
+
+                <option value="__new__"
+                    {% if values.get('existing_event_choice') == '__new__' %}
+                        selected
+                    {% endif %}>
+                    + New Event
+                </option>
+
+            </select>
+        </p>
+
+        <div id="existing_new_event_fields">
+
+            <p>
+                <label>New Event Name:</label><br>
+                <input type="text"
+                       name="existing_new_event_name"
+                       value="{{ values.get('existing_new_event_name', '') }}">
+            </p>
+
+            <p>
+                <label>New Event Category:</label><br>
+                <input type="text"
+                       name="existing_new_event_category"
+                       placeholder="e.g. Exhibition, Convention, Market"
+                       value="{{ values.get('existing_new_event_category', '') }}">
+            </p>
+
+            <p>
+                <label>New Event Expected Visitors:</label><br>
+                <input type="number"
+                       name="existing_new_expected_visitors"
+                       min="1"
+                       value="{{ values.get('existing_new_expected_visitors', '') }}">
+            </p>
+
+            <p>
+                <label>New Event Date:</label><br>
+                <input type="date"
+                       name="existing_new_event_date"
+                       value="{{ values.get('existing_new_event_date', '') }}">
+            </p>
+
+        </div>
+
+        <button type="submit">Generate Recommendation</button>
+
+    </form>
+
+    {{ show_result(existing_result) }}
+
+
+    <hr>
+
+
+    <!-- SECOND SECTION -->
+
+    <h2>2. Category Recommendation</h2>
+
+    <p>
+        Recommend initial stock for a product
+        using either an existing category or a new category.
+    </p>
+
+    <form method="GET" action="/recommendation">
+
+        {{ preserve('existing') }}
+
+        <input type="hidden" name="new_submit" value="1">
+
+        <h3>Product Information</h3>
+
+        <p>
+            <label>Product Name:</label><br>
+            <input type="text"
+                   name="new_product_name"
+                   value="{{ values.get('new_product_name', '') }}"
+                   required>
+        </p>
+
+        <p>
+            <label>Unit Price:</label><br>
+            <input type="number"
+                   name="new_unit_price"
+                   min="0.01"
+                   step="0.01"
+                   value="{{ values.get('new_unit_price', '') }}"
+                   required>
+        </p>
+
+        <p>
+            <label>Category:</label><br>
+
+            <select name="new_category_choice"
+                    id="new_category_choice"
+                    required>
+
+                <option value="">Select Category</option>
+
+                {% for item in categories %}
+
+                <option value="{{ item.category_name }}"
+                    {% if values.get('new_category_choice') == item.category_name %}
+                        selected
+                    {% endif %}>
+                    {{ item.category_name }}
+                </option>
+
+                {% endfor %}
+
+                <option value="__new__"
+                    {% if values.get('new_category_choice') == '__new__' %}
+                        selected
+                    {% endif %}>
+                    + New Category
+                </option>
+
+            </select>
+        </p>
+
+        <div id="new_new_category_fields">
+
+            <p>
+                <label>New Category Name:</label><br>
+                <input type="text"
+                       name="new_new_category"
+                       placeholder="Enter a new category name"
+                       value="{{ values.get('new_new_category', '') }}">
+            </p>
+
+        </div>
+
+        <h3>Event Information</h3>
+
+        <p>
+            <label>Select Event:</label><br>
+
+            <select name="new_event_choice"
+                    id="new_event_choice"
+                    required>
+
+                <option value="">Select Event</option>
+
+                {% for event in events %}
+
+                <option value="{{ event.id }}"
+                    {% if values.get('new_event_choice') == event.id|string %}
+                        selected
+                    {% endif %}>
+                    {{ event.event_name }} ({{ event.event_date }})
+                </option>
+
+                {% endfor %}
+
+                <option value="__new__"
+                    {% if values.get('new_event_choice') == '__new__' %}
+                        selected
+                    {% endif %}>
+                    + New Event
+                </option>
+
+            </select>
+        </p>
+
+        <div id="new_new_event_fields">
+
+            <p>
+                <label>New Event Name:</label><br>
+                <input type="text"
+                       name="new_new_event_name"
+                       value="{{ values.get('new_new_event_name', '') }}">
+            </p>
+
+            <p>
+                <label>New Event Category:</label><br>
+                <input type="text"
+                       name="new_new_event_category"
+                       placeholder="e.g. Exhibition, Convention, Market"
+                       value="{{ values.get('new_new_event_category', '') }}">
+            </p>
+
+            <p>
+                <label>New Event Expected Visitors:</label><br>
+                <input type="number"
+                       name="new_new_expected_visitors"
+                       min="1"
+                       value="{{ values.get('new_new_expected_visitors', '') }}">
+            </p>
+
+            <p>
+                <label>New Event Date:</label><br>
+                <input type="date"
+                       name="new_new_event_date"
+                       value="{{ values.get('new_new_event_date', '') }}">
+            </p>
+
+        </div>
+
+        <button type="submit">Generate Recommendation</button>
+
+    </form>
+
+    {{ show_result(new_result) }}
+
+
+    <!-- JAVASCRIPT -->
+
+    <script>
+
+        function setupEventFields(prefix) {
+
+            const select = document.getElementById(
+                prefix + "_event_choice"
+            );
+
+            const fields = document.getElementById(
+                prefix + "_new_event_fields"
+            );
+
+            const inputs = fields.querySelectorAll("input");
+
+            function update() {
+
+                const isNew = select.value === "__new__";
+
+                fields.style.display = isNew ? "block" : "none";
+
+                inputs.forEach(function(input) {
+                    input.required = isNew;
+                });
+            }
+
+            select.addEventListener("change", update);
+            update();
+        }
+
+
+        function setupCategoryFields() {
+
+            const select = document.getElementById(
+                "new_category_choice"
+            );
+
+            const fields = document.getElementById(
+                "new_new_category_fields"
+            );
+
+            const input = fields.querySelector("input");
+
+            function update() {
+
+                const isNew = select.value === "__new__";
+
+                fields.style.display = isNew ? "block" : "none";
+
+                input.required = isNew;
+            }
+
+            select.addEventListener("change", update);
+            update();
+        }
+
+
+        setupEventFields("existing");
+        setupEventFields("new");
+        setupCategoryFields();
+    function setupProductFields(prefix) {
+
+    const select = document.getElementById(
+        prefix + "_product_choice"
+    );
+
+    const fields = document.getElementById(
+        prefix + "_new_product_fields"
+    );
+
+    const inputs = fields.querySelectorAll("input");
+
+    function update() {
+
+        const isNew = select.value === "__new__";
+
+        fields.style.display = isNew ? "block" : "none";
+
+        inputs.forEach(function(input) {
+            input.required = isNew;
+        });
+    }
+
+    select.addEventListener("change", update);
+    update();
+}
+
+setupProductFields("existing");
+setupProductFields("new");
+    </script>
+
+</body>
+</html>

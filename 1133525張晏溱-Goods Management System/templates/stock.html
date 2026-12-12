@@ -1,0 +1,81 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Stock Management</title>
+</head>
+<body>
+
+    <h1>Stock Management</h1>
+
+    <h2>Stock Adjustment</h2>
+
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% endif %}
+
+    <form method="POST" action="/stock">
+
+        <label>Product:</label>
+
+        <select name="product_id" required>
+            <option value="">Select Product</option>
+            {% for product in products %}
+            <option value="{{ product.id }}">
+                {{ product.id }} - {{ product.product_name }}
+                (Stock: {{ product.stock_quantity }})
+            </option>
+            {% endfor %}
+        </select>
+
+        <label>Transaction Type:</label>
+
+        <select name="transaction_type" required>
+            <option value="Stock In">Stock In</option>
+            <option value="Stock Out">Stock Out</option>
+        </select>
+
+        <label>Quantity:</label>
+
+        <input type="number" name="quantity"
+               min="1" required>
+
+        <button type="submit">Confirm</button>
+
+    </form>
+
+    <h2>Stock History</h2>
+
+    <table border="1" cellpadding="8" cellspacing="0">
+
+        <thead>
+            <tr>
+                <th>Record ID</th>
+                <th>Product ID</th>
+                <th>Product Name</th>
+                <th>Transaction Type</th>
+                <th>Quantity</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for item in transactions %}
+            <tr>
+                <td>{{ item.id }}</td>
+                <td>{{ item.product_id }}</td>
+                <td>{{ item.product_name }}</td>
+                <td>{{ item.transaction_type }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ item.created_at }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+
+    </table>
+
+    <p><a href="/products">Back to Product Management</a></p>
+
+</body>
+</html>
