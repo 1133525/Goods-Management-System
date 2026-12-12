@@ -1,3 +1,0 @@
-Flask
-gunicorn
-scikit-learn==1.6.1
