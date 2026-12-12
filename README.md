@@ -1,2 +1,0 @@
-# DoujinSystem
-g
