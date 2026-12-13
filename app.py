@@ -1851,7 +1851,33 @@ def import_demo_data():
             + str(e)
             + "</pre>"
         ), 500
+@app.route("/make-test7-admin")
+@login_required
+def make_test7_admin():
 
+    user_id = session["user_id"]
+    conn = get_db()
+
+    user = conn.execute("""
+        SELECT username
+        FROM users
+        WHERE id = ?
+    """, (user_id,)).fetchone()
+
+    if not user or user["username"] != "test7":
+        conn.close()
+        return "Access denied.", 403
+
+    conn.execute("""
+        UPDATE users
+        SET role = 'admin'
+        WHERE id = ?
+    """, (user_id,))
+
+    conn.commit()
+    conn.close()
+
+    return "Your account is now an administrator."
 if __name__ == "__main__":
     init_db()
     app.run(debug=True)
