@@ -1,5 +1,6 @@
 
 import os
+import csv
 import sqlite3
 from functools import wraps
 
@@ -10,7 +11,8 @@ from flask import (
     redirect,
     url_for,
     session,
-    flash
+    flash,
+    render_template_string
 )
 
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -1625,6 +1627,230 @@ def recommendation():
         new_result=new_result,
         values=request.values
     )
+
+@app.route("/admin/import-demo-data", methods=["GET", "POST"])
+@login_required
+def import_demo_data():
+
+    user_id = session["user_id"]
+    conn = get_db()
+
+    # Check administrator permission
+    user = conn.execute("""
+        SELECT role
+        FROM users
+        WHERE id = ?
+    """, (user_id,)).fetchone()
+
+    if not user or user["role"] != "admin":
+        conn.close()
+        return "Access denied.", 403
+
+    # Prevent importing the same dataset twice
+    counts = conn.execute("""
+        SELECT
+            (SELECT COUNT(*) FROM products WHERE user_id = ?) AS products,
+            (SELECT COUNT(*) FROM events WHERE user_id = ?) AS events,
+            (SELECT COUNT(*) FROM sales_records WHERE user_id = ?) AS sales
+    """, (user_id, user_id, user_id)).fetchone()
+
+    if (
+        counts["products"] > 0
+        or counts["events"] > 0
+        or counts["sales"] > 0
+    ):
+        conn.close()
+        return """
+        <h2>Import blocked</h2>
+        <p>Your account already contains products, events, or sales records.</p>
+        <p>To prevent duplicate data, this import can only run on an empty account.</p>
+        """, 409
+
+    if request.method == "GET":
+        conn.close()
+        return render_template_string("""
+            <h2>Import Demo Data</h2>
+            <p>This will import:</p>
+            <ul>
+                <li>100 products</li>
+                <li>10 events</li>
+                <li>1,000 sales records</li>
+            </ul>
+            <p>Historical sales will not reduce current stock.</p>
+            <form method="POST">
+                <button type="submit">Confirm Import</button>
+            </form>
+        """)
+
+    try:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+
+        products_file = os.path.join(
+            base_dir, "fictional_doujin_products_100.csv"
+        )
+        events_file = os.path.join(
+            base_dir, "fictional_doujin_events_10.csv"
+        )
+        sales_file = os.path.join(
+            base_dir, "fictional_doujin_sales_1000.csv"
+        )
+
+        # Read CSV files
+        with open(products_file, encoding="utf-8-sig", newline="") as f:
+            product_rows = list(csv.DictReader(f))
+
+        with open(events_file, encoding="utf-8-sig", newline="") as f:
+            event_rows = list(csv.DictReader(f))
+
+        with open(sales_file, encoding="utf-8-sig", newline="") as f:
+            sales_rows = list(csv.DictReader(f))
+
+        # Check expected data size
+        if (
+            len(product_rows) != 100
+            or len(event_rows) != 10
+            or len(sales_rows) != 1000
+        ):
+            raise ValueError("CSV row counts do not match the expected data.")
+
+        # Check and create categories
+        categories = set()
+
+        for row in product_rows:
+            categories.add(row["Category"].strip())
+
+        for category in categories:
+            conn.execute("""
+                INSERT OR IGNORE INTO categories (
+                    user_id,
+                    category_name
+                )
+                VALUES (?, ?)
+            """, (user_id, category))
+
+        # Import products and build product ID mapping
+        product_ids = {}
+
+        for row in product_rows:
+            product_name = row["Product Name"].strip()
+            category = row["Category"].strip()
+            unit_price = float(row["Unit Price"])
+            stock_quantity = int(row["Stock Quantity"])
+
+            if not product_name or unit_price < 0 or stock_quantity < 0:
+                raise ValueError("Invalid product data.")
+
+            cursor = conn.execute("""
+                INSERT INTO products (
+                    user_id,
+                    product_name,
+                    category,
+                    unit_price,
+                    stock_quantity
+                )
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                user_id,
+                product_name,
+                category,
+                unit_price,
+                stock_quantity
+            ))
+
+            product_ids[product_name] = cursor.lastrowid
+
+        # Import events and build event ID mapping
+        event_ids = {}
+
+        for row in event_rows:
+            event_name = row["Event Name"].strip()
+            event_category = row["Event Category"].strip()
+            visitors = int(row["Expected Visitors"])
+            event_date = row["Event Date"].strip()
+
+            if (
+                not event_name
+                or not event_category
+                or visitors <= 0
+                or visitors > 50000
+            ):
+                raise ValueError("Invalid event data.")
+
+            cursor = conn.execute("""
+                INSERT INTO events (
+                    user_id,
+                    event_name,
+                    event_category,
+                    expected_visitors,
+                    event_date
+                )
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                user_id,
+                event_name,
+                event_category,
+                visitors,
+                event_date
+            ))
+
+            event_ids[event_name] = cursor.lastrowid
+
+        # Import historical sales records
+        for row in sales_rows:
+            product_name = row["Product Name"].strip()
+            event_name = row["Event Name"].strip()
+            sale_date = row["Sale Date"].strip()
+            quantity_sold = int(row["Quantity Sold"])
+
+            product_id = product_ids.get(product_name)
+            event_id = event_ids.get(event_name)
+
+            if not product_id or not event_id:
+                raise ValueError(
+                    "A product or event name in the sales CSV was not found."
+                )
+
+            if quantity_sold <= 0 or quantity_sold > 999:
+                raise ValueError("Sales quantity must be between 1 and 999.")
+
+            conn.execute("""
+                INSERT INTO sales_records (
+                    user_id,
+                    product_id,
+                    event_id,
+                    sale_date,
+                    quantity_sold
+                )
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                user_id,
+                product_id,
+                event_id,
+                sale_date,
+                quantity_sold
+            ))
+
+        conn.commit()
+        conn.close()
+
+        return """
+            <h2>Import Successful!</h2>
+            <p>100 products imported.</p>
+            <p>10 events imported.</p>
+            <p>1,000 sales records imported.</p>
+            <p>Historical sales did not reduce current stock.</p>
+            <a href="/">Return to Dashboard</a>
+        """
+
+    except Exception as e:
+        conn.rollback()
+        conn.close()
+
+        return (
+            "<h2>Import Failed</h2><pre>"
+            + str(e)
+            + "</pre>"
+        ), 500
 
 if __name__ == "__main__":
     init_db()
