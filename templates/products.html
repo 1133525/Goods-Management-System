@@ -18,14 +18,17 @@
     
 <label>Category:</label>
 
-<select name="category" id="category">
+
+<select name="category" id="product-category">
     <option value="">Select Category</option>
-    <option value="Acrylic Stand">Acrylic Stand</option>
-    <option value="Acrylic Keychain">Acrylic Keychain</option>
-    <option value="Sticker">Sticker</option>
-    <option value="Postcard">Postcard</option>
-    <option value="Badge">Badge</option>
+
+    {% for category in categories %}
+    <option value="{{ category.category_name }}">
+        {{ category.category_name }}
+    </option>
+    {% endfor %}
 </select>
+
 
 <button type="button" onclick="addCategory()">
     Add New Category
